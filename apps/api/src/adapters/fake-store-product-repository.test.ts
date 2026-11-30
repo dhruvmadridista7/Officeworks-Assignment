@@ -15,15 +15,21 @@ function jsonResponse(value: unknown, status = 200): Response {
 
 function makeRepository(
   fetchImplementation: typeof fetch,
-  overrides: { timeoutMs?: number; retries?: number } = {},
+  overrides: {
+    timeoutMs?: number;
+    retries?: number;
+    cacheTtlSeconds?: number;
+    now?: () => number;
+  } = {},
 ): FakeStoreProductRepository {
   return new FakeStoreProductRepository({
     fakeStoreBaseUrl: BASE_URL,
     upstreamTimeoutMs: overrides.timeoutMs ?? 1000,
     upstreamRetries: overrides.retries ?? 2,
-    cacheTtlSeconds: 300,
+    cacheTtlSeconds: overrides.cacheTtlSeconds ?? 300,
     fetchImplementation,
     sleep: vi.fn(async () => undefined),
+    now: overrides.now,
   });
 }
 
@@ -85,6 +91,14 @@ describe('FakeStoreProductRepository', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('does not retry upstream client errors', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({}, 429));
+    const repository = makeRepository(fetchMock, { retries: 2 });
+
+    await expect(repository.getById(1)).rejects.toBeInstanceOf(UpstreamError);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('maps invalid upstream product payloads to UpstreamError', async () => {
     const fetchMock = fixtureFetch();
     fetchMock.mockImplementation(async (input) => {
@@ -111,5 +125,22 @@ describe('FakeStoreProductRepository', () => {
     await repository.getById(1);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('refetches product and categories after the cache TTL expires', async () => {
+    const fetchMock = fixtureFetch();
+    let now = 1_000;
+    const repository = makeRepository(fetchMock, {
+      cacheTtlSeconds: 2,
+      now: () => now,
+    });
+
+    await repository.getById(1);
+    await repository.getById(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    now += 2_001;
+    await repository.getById(1);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
