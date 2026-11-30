@@ -479,15 +479,26 @@ describe('catalogue HTTP API', () => {
       getById: vi.fn(async () => null),
       listCategories: vi.fn(async () => categories),
     };
+    const internalErrorLogger: RequestLogger = {
+      info: vi.fn(),
+      error: vi.fn(),
+    };
     const internalFailure = await request(
       makeApp({
         repository: failingRepository,
-        logger: { info: vi.fn(), error: vi.fn() },
+        logger: internalErrorLogger,
       }),
     ).get('/api/products/featured');
     expectErrorEnvelope(internalFailure, 500, 'INTERNAL_ERROR');
     expect(JSON.stringify(internalFailure.body)).not.toContain(
       'internal secret details',
     );
+    expect(vi.mocked(internalErrorLogger.error)).toHaveBeenCalledWith(
+      { errorName: 'Error' },
+      'Unhandled request error',
+    );
+    expect(
+      JSON.stringify(vi.mocked(internalErrorLogger.error).mock.calls),
+    ).not.toContain('internal secret details');
   });
 });

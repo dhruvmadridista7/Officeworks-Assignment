@@ -137,8 +137,6 @@ export function createErrorHandler(logger: RequestLogger): ErrorRequestHandler {
       logger.error(
         {
           errorName: error instanceof Error ? error.name : 'UnknownError',
-          errorMessage:
-            error instanceof Error ? error.message : 'Unknown error value',
         },
         'Unhandled request error',
       );
