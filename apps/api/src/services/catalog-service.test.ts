@@ -54,6 +54,20 @@ describe('CatalogService', () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 
+  it('falls back to highest-rated products and warns when IDs are not configured', async () => {
+    const warn = vi.fn();
+    const service = new CatalogService(
+      makeRepository(),
+      undefined,
+      new FeaturedPolicy(warn),
+    );
+
+    expect((await service.getFeatured()).map((product) => product.id)).toEqual([
+      5, 4, 6, 1, 3,
+    ]);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
   it('falls back when a configured product ID is absent', async () => {
     const service = new CatalogService(makeRepository(), '1,2,3,4,99');
 
