@@ -13,11 +13,13 @@ export type AppDependencies = {
   enquiryRateLimit: { limit: number; windowMs: number };
   logger: RequestLogger;
   webOrigin: string;
+  trustProxyHops?: number;
 };
 
 export function buildApp(deps: AppDependencies): Express {
   const app = express();
 
+  app.set('trust proxy', deps.trustProxyHops ?? 0);
   app.set('etag', false);
   app.use(helmet());
   app.use(

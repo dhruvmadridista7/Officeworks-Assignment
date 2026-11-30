@@ -12,6 +12,7 @@ describe('loadConfig email and enquiry settings', () => {
     expect(config.smtpSecure).toBe(false);
     expect(config.enquiryRateLimitMax).toBe(5);
     expect(config.enquiryRateLimitWindowMs).toBe(60_000);
+    expect(config.trustProxyHops).toBe(0);
   });
 
   it('validates email addresses, SMTP settings, and positive rate-limit values', () => {
@@ -25,5 +26,9 @@ describe('loadConfig email and enquiry settings', () => {
       ConfigValidationError,
     );
     expect(loadConfig({ SMTP_SECURE: 'true' }).smtpSecure).toBe(true);
+    expect(loadConfig({ TRUST_PROXY_HOPS: '1' }).trustProxyHops).toBe(1);
+    expect(() => loadConfig({ TRUST_PROXY_HOPS: '6' })).toThrow(
+      ConfigValidationError,
+    );
   });
 });

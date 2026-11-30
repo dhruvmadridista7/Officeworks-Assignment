@@ -31,6 +31,7 @@ function makeApp(
     logger?: RequestLogger;
     emailSender?: EmailSender;
     rateLimit?: number;
+    trustProxyHops?: number;
   } = {},
 ) {
   const repository = options.repository ?? {
@@ -57,6 +58,7 @@ function makeApp(
     enquiryRateLimit: { limit: options.rateLimit ?? 5, windowMs: 60_000 },
     logger,
     webOrigin: 'http://localhost:5173',
+    trustProxyHops: options.trustProxyHops,
   });
 }
 
@@ -409,6 +411,34 @@ describe('catalogue HTTP API', () => {
     const health = await request(app).get('/api/health');
     expectJson(health, 200);
     expect(health.body).toEqual({ status: 'ok' });
+  });
+
+  it('uses the forwarded client address when one trusted proxy is configured', async () => {
+    const app = makeApp({ rateLimit: 1, trustProxyHops: 1 });
+    const body = {
+      productId: 1,
+      name: 'Automated check',
+      email: 'check@example.com',
+      website: 'honeypot',
+    };
+
+    const firstClient = await request(app)
+      .post('/api/enquiries')
+      .set('X-Forwarded-For', '198.51.100.11')
+      .send(body);
+    const sameClient = await request(app)
+      .post('/api/enquiries')
+      .set('X-Forwarded-For', '198.51.100.11')
+      .send(body);
+    const otherClient = await request(app)
+      .post('/api/enquiries')
+      .set('X-Forwarded-For', '203.0.113.27')
+      .send(body);
+
+    expectJson(firstClient, 201);
+    expectJson(sameClient, 429);
+    expectJson(otherClient, 201);
+    expect(otherClient.body).toEqual({ status: 'received' });
   });
 
   it('keeps one JSON error envelope across validation, not-found, rate-limit, email, and internal errors', async () => {

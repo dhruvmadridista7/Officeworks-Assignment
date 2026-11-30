@@ -43,6 +43,7 @@ buildApp({
   },
   logger: consoleLogger,
   webOrigin: config.webOrigin,
+  trustProxyHops: config.trustProxyHops,
 }).listen(config.port, () => {
   process.stdout.write(`API listening on port ${config.port}\n`);
 });
